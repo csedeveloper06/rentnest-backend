@@ -11,3 +11,206 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  password           String
+  role               UserRole
+  needPasswordChange Boolean
+  status             UserStatus
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  landLord           LandLord?
+  admin              Admin?
+  tenant             Tenant?
+
+  @@map("users")
+}
+
+model Admin {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  profilePhoto  String?
+  contactNumber String
+  isDeleted     Boolean
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [email], references: [email])
+
+  @@map("admins")
+}
+
+model LandLord {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  profilePhoto  String?
+  contactNumber String
+  isDeleted     Boolean
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user              User              @relation(fields: [email], references: [email])
+  listingProperties ListingProperty[]
+
+  @@map("landlords")
+}
+
+model Tenant {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  profilePhoto  String?
+  contactNumber String
+  occupation    String
+  bio           String?
+  isDeleted     Boolean
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user           User            @relation(fields: [email], references: [email])
+  reviews        Review[]
+  rentalRequests RentalRequest[]
+  payments       Payment[]
+
+  @@map("tenants")
+}
+
+model ListingProperty {
+  id          String             @id @default(uuid())
+  title       String
+  description String
+  price       String
+  area        Float
+  areaUnit    Float
+  address     String
+  city        String
+  location    String
+  postalCode  String
+  status      AvailabilityStatus
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  landLordId String
+  landlord   LandLord @relation(fields: [landLordId], references: [id])
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  rentalRequests RentalRequest[]
+  reviews        Review[]
+
+  @@map("listingproperties")
+}
+
+model RentalRequest {
+  id                  String              @id @default(uuid())
+  message             String
+  requestedMoveInDate DateTime
+  requestedDuration   Int?
+  status              RentalRequestStatus
+  rejectionReason     String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  propertyId String
+  property   ListingProperty @relation(fields: [propertyId], references: [id])
+
+  payment Payment?
+  review  Review?
+
+  @@map("rentalrequests")
+}
+
+model Review {
+  id        String       @id @default(uuid())
+  rating    Int?
+  comment   String
+  status    ReviewStatus
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  propertyId String
+
+  rentalRequestId   String           @unique
+  rentalRequest     RentalRequest    @relation(fields: [rentalRequestId], references: [id])
+  listingProperty   ListingProperty? @relation(fields: [listingPropertyId], references: [id])
+  listingPropertyId String?
+
+  @@map("reviews")
+}
+
+model Category {
+  id                String            @id @default(uuid())
+  name              String
+  description       String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  listingProperties ListingProperty[]
+
+  @@map("categories")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  amount        Float
+  transactionId String
+  status        PaymentStatus
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  rentalRequestId String        @unique
+  rentalRequest   RentalRequest @relation(fields: [rentalRequestId], references: [id])
+
+  @@map("payments")
+}
+
+enum UserRole {
+  ADMIN
+  LANDLORD
+  TENANT
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  NOT_AVAILABLE
+  RENTED
+}
+
+enum RentalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  REFUNDED
+}
